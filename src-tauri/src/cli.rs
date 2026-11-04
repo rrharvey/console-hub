@@ -237,26 +237,23 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
-    /// TypeSafe's response is an array of Next.js rows that extract.js searches with
-    /// Array.isArray and find, which must work the same through the tracing proxies.
+    /// A fixture is cut down to the fields extract.js reads, dropping the rest of the
+    /// response, which may identify the account.
     #[test]
-    fn fixture_from_rows_keeps_only_the_balance_row() {
+    fn fixture_keeps_only_the_balance_field() {
         let dir = temp_dir("rows");
         let provider = copy_sample("typesafe", &dir);
-        let rows = serde_json::json!([
-            { "a": "$@1", "q": "session-9f8e7d6c5b4a39281706", "i": false },
-            { "ok": true, "data": { "balanceCents": 1999, "userEmail": "someone@example.org" } }
-        ]);
+        let body = serde_json::json!({ "balanceCents": 1999, "session": "session-9f8e7d6c5b4a39281706", "userEmail": "someone@example.org" });
         let capture = serde_json::json!({
             "page": "https://console.typesafe.ai/keys",
-            "responses": [{ "url": "https://console.typesafe.ai/keys", "body": rows }]
+            "responses": [{ "url": "https://console.typesafe.ai/api/billing/balance", "body": body }]
         });
         let cap_file = dir.join("capture.json");
         std::fs::write(&cap_file, capture.to_string()).unwrap();
         let lines = make_fixture(&cap_file, &provider, "rows").unwrap();
         assert!(lines.iter().any(|l| l.contains("cut down")), "{lines:?}");
         let written = std::fs::read_to_string(provider.join("fixtures/rows.json")).unwrap();
-        for leak in ["session-9f8e", "$@1", "someone@", "userEmail"] {
+        for leak in ["session-9f8e", "someone@", "userEmail"] {
             assert!(!written.contains(leak), "{leak} leaked into:\n{written}");
         }
         let fx: Fixture = serde_json::from_str(&written).unwrap();

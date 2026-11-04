@@ -1,7 +1,7 @@
-// The console sidebar shows the balance. Loading /keys makes a Next.js server call
-// whose response rows include { ok, data: { balanceCents } }.
+// The console sidebar shows the balance. Loading /keys makes the page call
+// GET /api/billing/balance, which returns { balanceCents }.
 /** @param {Captures} captures @param {Helpers} helpers @returns {MetricResult | null} */
-function balance({ keys }, { money }) {
-  const cents = Array.isArray(keys) ? keys.find((r) => r?.data?.balanceCents != null)?.data.balanceCents : null;
-  return cents == null ? null : { value: money(cents / 100) };
+function balance({ balance }, { money }) {
+  const cents = balance?.balanceCents;
+  return typeof cents === "number" ? { value: money(cents / 100) } : null;
 }

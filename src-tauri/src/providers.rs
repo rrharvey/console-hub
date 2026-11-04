@@ -651,9 +651,9 @@ mod tests {
     fn typesafe_pattern_ignores_api_keys() {
         let (providers, _) = load_dir(&samples_dir());
         let p = providers.iter().find(|p| p.manifest.id == "typesafe").unwrap();
-        let rows = serde_json::json!([{ "ok": true, "data": { "balanceCents": 5 } }]);
-        let rs = [response("https://console.typesafe.ai/api/api-keys", rows)];
-        assert_eq!(extract(p, p.metric().unwrap(), &rs).unwrap(), Extracted::Missing(vec!["keys".into()]));
+        let body = serde_json::json!({ "balanceCents": 5 });
+        let rs = [response("https://console.typesafe.ai/api/api-keys", body)];
+        assert_eq!(extract(p, p.metric().unwrap(), &rs).unwrap(), Extracted::Missing(vec!["balance".into()]));
     }
 
     #[test]

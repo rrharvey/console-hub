@@ -1,16 +1,16 @@
 {
-  "note": "Intentional change from the pre-plugin extractor, which scanned every response: only the /keys page response counts.",
+  "note": "Only /api/billing/balance counts; the key list on its own gives no balance.",
   "responses": [
     {
       "url": "https://console.typesafe.ai/api/api-keys",
-      "body": [
-        {
-          "ok": true,
-          "data": {
-            "balanceCents": 999999
+      "body": {
+        "api_keys": [
+          {
+            "active": true,
+            "name": "example"
           }
-        }
-      ]
+        ]
+      }
     }
   ],
   "expect": null
