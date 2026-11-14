@@ -99,7 +99,8 @@ balance.
 - `src-tauri/src/scrape.js` is injected into those background pages only, and holds no
   provider code. The provider's `extract.js` runs in a QuickJS sandbox in Rust
   (`src-tauri/src/providers.rs`): no network, no DOM, no app commands, 500 ms and 32 MB.
-- "sign in" means the page redirected to a login. Open that console and log in again.
+- "sign in" means the page redirected to a login. Open that console and log in again; its
+  balance is read again once the console loads a page that isn't a sign-in page.
 - "not found" means no balance came out, and the tooltip says why: the page never fetched
   a response matching `captures` (the console's API moved: fix `manifest.json`), or it did
   but `extract.js` found no balance in it (the response changed: fix `extract.js`), or

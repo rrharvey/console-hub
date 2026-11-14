@@ -207,6 +207,38 @@ fn close_popups(app: &AppHandle) {
     }
 }
 
+/// Same rule as `looksLikeLogin` in scrape.js.
+fn looks_like_login(url: &Url) -> bool {
+    let path = url.path().to_ascii_lowercase();
+    let host = url.host_str().unwrap_or_default().to_ascii_lowercase();
+    let login_path = ["login", "log-in", "signin", "sign-in", "auth", "sso", "oauth"].iter().any(|w| {
+        path.match_indices(&format!("/{w}")).any(|(i, m)| {
+            path[i + m.len()..].chars().next().is_none_or(|c| !(c.is_ascii_alphanumeric() || c == '_'))
+        })
+    });
+    let login_host = ["auth.", "login.", "account.", "accounts.", "sso."].iter().any(|p| host.starts_with(p));
+    login_path || login_host
+}
+
+/// A console finished loading a page. If its provider's last reading wasn't a balance
+/// (usually "sign in") and this page isn't a sign-in page, the user has probably just
+/// signed in, so read the balance now instead of at the next timed refresh.
+fn after_sign_in(app: &AppHandle, id: &str, url: &Url) {
+    if looks_like_login(url) {
+        return;
+    }
+    let status = app.state::<Balances>().0.lock().unwrap().get(id).map(|b| b.status.clone());
+    if matches!(status.as_deref(), Some("ok" | "loading") | None) {
+        return;
+    }
+    let (app, id) = (app.clone(), id.to_string());
+    // Off the page-load callback; a moment's wait lets the new session cookies settle.
+    std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_secs(1));
+        let _ = refresh_balances(app, Some(id));
+    });
+}
+
 #[tauri::command]
 fn show_vendor(app: AppHandle, id: String, url: String) -> Result<(), String> {
     let window = app.get_window("main").ok_or("main window not found")?;
@@ -230,10 +262,9 @@ fn show_vendor(app: AppHandle, id: String, url: String) -> Result<(), String> {
             WebviewBuilder::new(&label, WebviewUrl::External(parsed))
                 .with_vendor_user_agent()
                 .on_new_window(move |url, features| open_popup(&popup_app, url, features))
-                .on_page_load(|webview, payload| {
-                    if matches!(payload.event(), PageLoadEvent::Started) {
-                        close_popups(webview.app_handle());
-                    }
+                .on_page_load(move |webview, payload| match payload.event() {
+                    PageLoadEvent::Started => close_popups(webview.app_handle()),
+                    PageLoadEvent::Finished => after_sign_in(webview.app_handle(), &id, payload.url()),
                 }),
             content_origin(),
             size,
@@ -825,4 +856,33 @@ fn main() {
         })
         .run(context)
         .expect("error while running Console Hub");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn login_pages_match_scrape_js() {
+        let login = |u: &str| looks_like_login(&Url::parse(u).unwrap());
+        for u in [
+            "https://api-dashboard.search.brave.com/login?redirect=%2Fapp",
+            "https://dashboard.exa.ai/auth/signin",
+            "https://console.example.com/sign-in",
+            "https://example.com/oauth",
+            "https://accounts.google.com/o/oauth2",
+            "https://login.example.com/",
+        ] {
+            assert!(login(u), "{u}");
+        }
+        for u in [
+            "https://api-dashboard.search.brave.com/app/dashboard",
+            "https://dashboard.exa.ai/home",
+            "https://example.com/authors",
+            "https://example.com/logins-history",
+            "https://myaccounts.example.com/",
+        ] {
+            assert!(!login(u), "{u}");
+        }
+    }
 }
