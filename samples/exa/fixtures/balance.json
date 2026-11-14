@@ -1,0 +1,25 @@
+{
+  "responses": [
+    {
+      "url": "https://dashboard.exa.ai/api/get-credits",
+      "body": {
+        "expiringCredits": [
+          {
+            "balanceCents": 1250,
+            "expiresAt": "2027-01-15T08:00:00+00:00"
+          },
+          {
+            "balanceCents": 500,
+            "expiresAt": "2027-03-01T08:00:00+00:00"
+          }
+        ],
+        "orbCreditsInCents": 4321,
+        "orbInvoiceDebt": 0
+      }
+    }
+  ],
+  "expect": {
+    "value": "$43.21",
+    "detail": "$12.50 expires 2027-01-15\n$5.00 expires 2027-03-01"
+  }
+}

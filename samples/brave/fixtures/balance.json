@@ -1,0 +1,38 @@
+{
+  "note": "SvelteKit devalue form: each object's values are indices into its node's data. Made-up values; the real layout nodes hold account details, so they're reduced to stubs.",
+  "responses": [
+    {
+      "url": "https://api-dashboard.search.brave.com/app/credits/__data.json",
+      "body": {
+        "type": "data",
+        "nodes": [
+          { "type": "data", "data": [{ "theme": 1 }, "system"], "uses": {} },
+          { "type": "data", "data": [{ "pageType": 1 }, "app"], "uses": {} },
+          {
+            "type": "data",
+            "data": [
+              { "pageType": 1, "view": 2, "hasActivePlan": 12 },
+              "credits",
+              { "balance": 3, "consumedThisMonthCents": 6, "autorecharge": 7, "dailySpendCents": 11 },
+              { "current_balance_cents": 4, "lifetime_topped_up_cents": 5 },
+              2718,
+              5000,
+              1234,
+              { "enabled": 8, "threshold_cents": 9, "recharge_amount_cents": 10 },
+              true,
+              500,
+              2000,
+              null,
+              true
+            ],
+            "uses": {}
+          }
+        ]
+      }
+    }
+  ],
+  "expect": {
+    "value": "$27.18",
+    "detail": "Used this month: $12.34\nAuto-recharge: $20.00 below $5.00"
+  }
+}

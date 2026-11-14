@@ -1,0 +1,16 @@
+{
+  "responses": [
+    {
+      "url": "https://dashboard.exa.ai/api/get-credits",
+      "body": {
+        "expiringCredits": [],
+        "orbCreditsInCents": 0,
+        "orbInvoiceDebt": 750
+      }
+    }
+  ],
+  "expect": {
+    "value": "$0.00",
+    "detail": "Unpaid invoices on the account"
+  }
+}

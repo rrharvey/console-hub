@@ -567,7 +567,7 @@ mod tests {
     fn samples_load() {
         let (providers, errors) = load_dir(&samples_dir());
         assert!(errors.is_empty(), "{errors:?}");
-        assert_eq!(providers.len(), 8);
+        assert_eq!(providers.len(), 10);
     }
 
     /// Each fixture lists the responses a page fetched and the result the sidebar should
@@ -807,7 +807,7 @@ mod tests {
     fn inspects_one_provider_or_a_folder_of_them() {
         let (ps, errors) = inspect_all(&samples_dir());
         assert!(errors.is_empty(), "{errors:?}");
-        assert_eq!(ps.len(), 8);
+        assert_eq!(ps.len(), 10);
         let (ps, errors) = inspect_all(&samples_dir().join("tavily"));
         assert!(errors.is_empty() && ids(&ps) == ["tavily"], "{errors:?}");
 

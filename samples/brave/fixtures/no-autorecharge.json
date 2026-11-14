@@ -1,0 +1,30 @@
+{
+  "responses": [
+    {
+      "url": "https://api-dashboard.search.brave.com/app/credits/__data.json",
+      "body": {
+        "type": "data",
+        "nodes": [
+          { "type": "data", "data": [{ "theme": 1 }, "system"], "uses": {} },
+          {
+            "type": "data",
+            "data": [
+              { "view": 1 },
+              { "balance": 2, "consumedThisMonthCents": 4, "autorecharge": 5 },
+              { "current_balance_cents": 3 },
+              0,
+              0,
+              { "enabled": 6 },
+              false
+            ],
+            "uses": {}
+          }
+        ]
+      }
+    }
+  ],
+  "expect": {
+    "value": "$0.00",
+    "detail": "Used this month: $0.00"
+  }
+}

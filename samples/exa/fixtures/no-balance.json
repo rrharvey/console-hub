@@ -1,0 +1,9 @@
+{
+  "responses": [
+    {
+      "url": "https://dashboard.exa.ai/api/get-credits",
+      "body": { "error": "Unauthorized" }
+    }
+  ],
+  "expect": null
+}

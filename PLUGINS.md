@@ -10,7 +10,7 @@ my-provider/
   fixtures/         test cases (optional, but please add them)
 ```
 
-`samples/` has eight providers to copy from. OpenAI and Tavily are good starting points;
+`samples/` has ten providers to copy from. OpenAI and Tavily are good starting points;
 Cloudflare shows one with no metric, which only opens its console.
 
 ## How it works
@@ -78,7 +78,9 @@ Pointing `$schema` at `plugin-api/manifest.schema.json` (or a copy) gets you val
 and completion in most editors. The app ignores it.
 
 Responses are parsed as JSON. Next.js server responses (`text/x-component`) arrive as an
-array of their rows (see `samples/typesafe`).
+array of their rows (see `samples/typesafe`). A `page` that is itself JSON is recorded
+too, which helps with consoles that render their data on the server: a SvelteKit page's
+data is at `<page>/__data.json` (see `samples/brave`).
 
 ## extract.js
 

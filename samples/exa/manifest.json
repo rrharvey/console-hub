@@ -1,0 +1,19 @@
+{
+  "$schema": "../../plugin-api/manifest.schema.json",
+  "apiVersion": 1,
+  "id": "exa",
+  "name": "Exa",
+  "url": "https://dashboard.exa.ai/home",
+  "domains": [
+    "dashboard.exa.ai"
+  ],
+  "metrics": [
+    {
+      "key": "balance",
+      "page": "https://dashboard.exa.ai/billing",
+      "captures": {
+        "credits": "/api/get-credits(\\?|$)"
+      }
+    }
+  ]
+}

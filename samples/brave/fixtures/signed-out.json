@@ -1,0 +1,10 @@
+{
+  "note": "Signed out, SvelteKit answers 200 with a redirect instead of the page data.",
+  "responses": [
+    {
+      "url": "https://api-dashboard.search.brave.com/app/credits/__data.json",
+      "body": { "type": "redirect", "location": "/login" }
+    }
+  ],
+  "expect": null
+}

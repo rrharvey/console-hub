@@ -96,6 +96,15 @@
     return origOpen.call(this, method, url, ...rest);
   };
 
+  // A page that is itself JSON (e.g. a SvelteKit `__data.json` route, for consoles that
+  // render their data on the server) fetches nothing, so record the document too. Re-read
+  // it with fetch rather than from the DOM: each OS's webview renders JSON differently.
+  if (/json/i.test(document.contentType || "") && origFetch) {
+    origFetch(location.href, { credentials: "include" })
+      .then((res) => res.text().then((t) => keep(res.url || location.href, t, res.headers.get("content-type") || "")))
+      .catch(() => {});
+  }
+
   const looksLikeLogin = () =>
     /\/(log-?in|sign-?in|auth|sso|oauth)\b/i.test(location.pathname) ||
     /^(auth|login|accounts?|sso)\./i.test(location.hostname);
