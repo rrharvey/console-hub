@@ -105,6 +105,33 @@
       .catch(() => {});
   }
 
+  // A Next.js page can render its data on the server and inline it as flight scripts,
+  // `self.__next_f.push([1,"<rows>"])`, so it fetches nothing. Record those rows as a
+  // response at the page's own URL, the same shape as a `text/x-component` response.
+  // Read the script tags (Next empties `self.__next_f` once it hydrates), parse each push's
+  // argument as JSON (never eval it), and join the string chunks before splitting into
+  // rows, since a row can span pushes.
+  const PUSH = /^\s*\(?self\.__next_f\b[^.]*\.push\(([\s\S]*)\)\s*;?\s*$/;
+  const MAX_FLIGHT_ROW = CAPTURE ? MAX_TEXT : 50000;
+  function keepFlight() {
+    if (!(CAPTURE || DEBUG || wanted(location.href))) return;
+    let text = "";
+    for (const s of document.scripts) {
+      const m = !s.src && PUSH.exec(s.textContent);
+      if (!m) continue;
+      try {
+        const chunk = JSON.parse(m[1]);
+        if (chunk[0] === 1 && typeof chunk[1] === "string") text += chunk[1];
+      } catch {}
+    }
+    // A page can inline a lot (a whole invoice history in one row); drop very long rows
+    // so the rest stays under MAX_TEXT. Balances sit in small rows.
+    text = text.split("\n").filter((row) => row.length <= MAX_FLIGHT_ROW).join("\n");
+    if (text) keep(location.href, text, "text/x-component");
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", keepFlight, { once: true });
+  else keepFlight();
+
   const looksLikeLogin = () =>
     /\/(log-?in|sign-?in|auth|sso|oauth)\b/i.test(location.pathname) ||
     /^(auth|login|accounts?|sso)\./i.test(location.hostname);

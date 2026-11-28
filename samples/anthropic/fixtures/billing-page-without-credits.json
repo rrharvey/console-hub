@@ -1,0 +1,13 @@
+{
+  "note": "The page rendered, but without the credits row (e.g. still streaming).",
+  "responses": [
+    {
+      "url": "https://platform.claude.com/settings/billing",
+      "body": [
+        ["$", "$L1", null, {}],
+        { "ok": true, "value": { "enabled": false } }
+      ]
+    }
+  ],
+  "expect": null
+}

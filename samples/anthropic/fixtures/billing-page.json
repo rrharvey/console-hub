@@ -1,0 +1,47 @@
+{
+  "note": "The billing page inlines the credits as Next.js flight rows; it fetches nothing.",
+  "responses": [
+    {
+      "url": "https://platform.claude.com/settings/billing",
+      "body": [
+        ["$", "$L1", null, {}],
+        { "ok": true, "value": { "has_more": false, "next_page": null } },
+        {
+          "ok": true,
+          "value": {
+            "amount": 5850,
+            "currency": "USD",
+            "balance": { "money": null, "credits": { "amount_minor": 5850, "exponent": 2 } },
+            "amount_without_scoped_credits": 1600,
+            "tranches": [
+              {
+                "remaining_amount_minor_units": 1000,
+                "currency": "USD",
+                "remaining": { "money": null, "credits": { "amount_minor": 1000, "exponent": 2 } },
+                "program_id": "api_credits_auto_recharge"
+              },
+              {
+                "remaining_amount_minor_units": 600,
+                "currency": "USD",
+                "remaining": { "money": null, "credits": { "amount_minor": 600, "exponent": 2 } },
+                "program_id": "api_credits_auto_recharge"
+              }
+            ],
+            "promo_tranches": [
+              {
+                "remaining_amount_minor_units": 4250,
+                "currency": "USD",
+                "remaining": { "money": null, "credits": { "amount_minor": 4250, "exponent": 2 } },
+                "granted": { "money": null, "credits": { "amount_minor": 10000, "exponent": 2 } }
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "expect": {
+    "value": "$58.50",
+    "detail": "Purchased: $16.00\nPromotional: $42.50"
+  }
+}

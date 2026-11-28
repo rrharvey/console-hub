@@ -12,7 +12,7 @@
       "key": "balance",
       "page": "https://platform.claude.com/settings/billing",
       "captures": {
-        "credits": "/prepaid/credits(\\?|$)"
+        "credits": "/prepaid/credits(\\?|$)|^https://platform\\.claude\\.com/settings/billing(\\?|$)"
       }
     }
   ]

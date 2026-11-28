@@ -80,7 +80,10 @@ and completion in most editors. The app ignores it.
 Responses are parsed as JSON. Next.js server responses (`text/x-component`) arrive as an
 array of their rows (see `samples/typesafe`). A `page` that is itself JSON is recorded
 too, which helps with consoles that render their data on the server: a SvelteKit page's
-data is at `<page>/__data.json` (see `samples/brave`).
+data is at `<page>/__data.json` (see `samples/brave`). A Next.js page that inlines its
+server-rendered data (`self.__next_f.push(...)` scripts) is recorded at its own URL as an
+array of those rows, like a `text/x-component` response; rows over 50,000 characters are
+left out (see `samples/anthropic`).
 
 ## extract.js
 

@@ -1,0 +1,26 @@
+{
+  "note": "No promotional credit: the tooltip lists only purchased credit.",
+  "responses": [
+    {
+      "url": "https://platform.claude.com/settings/billing",
+      "body": [
+        {
+          "ok": true,
+          "value": {
+            "amount": 2000,
+            "currency": "USD",
+            "balance": { "money": null, "credits": { "amount_minor": 200000, "exponent": 4 } },
+            "tranches": [
+              { "remaining_amount_minor_units": 2000, "currency": "USD" }
+            ],
+            "promo_tranches": []
+          }
+        }
+      ]
+    }
+  ],
+  "expect": {
+    "value": "$20.00",
+    "detail": "Purchased: $20.00"
+  }
+}
