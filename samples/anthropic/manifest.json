@@ -10,9 +10,9 @@
   "metrics": [
     {
       "key": "balance",
-      "page": "https://platform.claude.com/settings/billing",
+      "page": "https://platform.claude.com/spending/billing",
       "captures": {
-        "credits": "/prepaid/credits(\\?|$)|^https://platform\\.claude\\.com/settings/billing(\\?|$)"
+        "credits": "/prepaid/credits(\\?|$)|^https://platform\\.claude\\.com/(spending|settings)/billing(\\?|$)"
       }
     }
   ]

@@ -1,0 +1,33 @@
+{
+  "note": "The billing page moved to /spending/billing (/settings/billing redirects there); it still inlines the credits as Next.js flight rows.",
+  "responses": [
+    {
+      "url": "https://platform.claude.com/spending/billing",
+      "body": [
+        "$Sreact.fragment",
+        "/_next/static/immutable/chunks/0example000a.js",
+        "BillingReadsState",
+        [],
+        {},
+        { "value": {} },
+        {
+          "value": {
+            "balance": { "credits": { "amount_minor": 7425, "exponent": 2 } },
+            "currency": "USD",
+            "promo_tranches": [
+              { "remaining": { "credits": { "amount_minor": 5000, "exponent": 2 } } }
+            ],
+            "tranches": [
+              { "remaining": { "credits": { "amount_minor": 1500, "exponent": 2 } } },
+              { "remaining": { "credits": { "amount_minor": 925, "exponent": 2 } } }
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "expect": {
+    "value": "$74.25",
+    "detail": "Purchased: $24.25\nPromotional: $50.00"
+  }
+}
