@@ -10,7 +10,7 @@
   "metrics": [
     {
       "key": "balance",
-      "page": "https://console.typesafe.ai/keys",
+      "page": "https://console.typesafe.ai/api/billing/balance",
       "captures": {
         "balance": { "keys": ["balanceCents"] }
       }

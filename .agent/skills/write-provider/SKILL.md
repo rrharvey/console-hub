@@ -74,6 +74,11 @@ through it end to end; the person only needs to sign in if asked and review the 
    - If the balance isn't in any JSON response, check whether the page is now
      server-rendered (`self.__next_f` rows are recorded at the page's URL) or fetches it
      only after a click, and see the PLUGINS.md notes on such pages.
+   - If the capture tool reads a balance but the app says "not found", the page may show
+     a cached balance without fetching it (the app's hidden pages share the visible
+     console's storage). Run the app with `CONSOLEHUB_DUMP_DIR=<folder>` (README) and
+     check the dump's `requests` for the endpoint. If it's missing, set `page` to the
+     endpoint itself; a page that is JSON is recorded.
 4. **Fix it**, smallest change first: turn a URL capture into a keys capture if the
    object kept its keys; update `keys` or the function for renamed fields; change `page`
    only if the old one is gone. Keep reading the old shape only when it costs a line or
