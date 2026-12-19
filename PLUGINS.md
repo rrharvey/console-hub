@@ -16,15 +16,17 @@ Cloudflare shows one with no metric, which only opens its console.
 ## How it works
 
 For each provider, the app loads your `page` in a hidden window, signed in with the
-user's console login. It records the JSON responses the page fetches from the vendor's
-own API whose URLs match your `captures`, and passes them to your function in
+user's console login. It records the JSON the page fetches from the vendor's own API (or
+renders into the page) that matches your `captures`, and passes it to your function in
 `extract.js`. That function returns the text to show.
 
 Reading the console's API responses holds up better than reading the page's HTML: a
 redesign rarely changes them. When the vendor does change them, the sidebar keeps the
 last balance (dimmed), and its tooltip says what failed. Either no response matched your
 `captures` (fix `manifest.json`), or one did but your function found no balance (fix
-`extract.js`).
+`extract.js`). Consoles most often move the same data to another URL, or from an API
+call into the page itself; a capture that finds the data by its keys rather than its URL
+(below) keeps working through both.
 
 Your code never runs in the console page. It runs in a sandbox (QuickJS) with plain
 JavaScript only: no network, no DOM, no `Intl`, no timers, no access to the app. Each call
@@ -70,12 +72,29 @@ from you, asks again.
 | `metrics` | Zero or one entry. Leave it out for a provider that only opens its console. |
 | `metrics[].key` | The name of your function in `extract.js`. |
 | `metrics[].page` | Loaded in the background to read the balance. Pick a page that fetches it soon after loading. |
-| `metrics[].captures` | Capture name -> JavaScript regular expression, matched against the full URL of each JSON response. Your function gets each capture's latest matching response body under that name. |
+| `metrics[].captures` | Capture name -> what to capture, under that name: `{ "keys": [...] }` to find the data by its shape (preferred), or a URL pattern. See [Captures](#captures). |
 | `metrics[].required` | Captures that must arrive before your function runs. All of them if left out. |
 
 All URLs must be `https` and on one of `domains`; responses from other hosts are dropped.
 Pointing `$schema` at `plugin-api/manifest.schema.json` (or a copy) gets you validation
 and completion in most editors. The app ignores it.
+
+### Captures
+
+A capture finds the data your function reads in one of two ways.
+
+**By keys** (preferred): `"credits": { "keys": ["balance", "tranches"] }`. Your function
+gets the first object that has every listed key as its own property (searching depth
+first, in document order, through objects and arrays), from the latest response on
+`domains` that has one. It's found wherever the console puts it: at another URL, wrapped
+in another object, or rendered into the page. Pick keys that together only fit the
+object you want: one distinctive name (`balanceCents`) or a few that appear together.
+Add `"url": "<regex>"` to look only in responses whose URL matches it.
+
+**By URL**: `"grants": "/dashboard/billing/credit_grants"`, a JavaScript regular
+expression matched against the full URL of each JSON response. Your function gets the
+latest matching response's whole body. Use it when the response has no distinctive keys
+of its own (a bare array, say).
 
 Responses are parsed as JSON. Next.js server responses (`text/x-component`) arrive as an
 array of their rows (see `samples/typesafe`). A `page` that is itself JSON is recorded
@@ -125,7 +144,8 @@ works too), then quit the app, since two copies shouldn't use the same logins at
 
    A window opens on the page; sign in there if asked. When responses stop arriving, it
    writes `captures/<host>-<time>.json` and quits. Look through it for the response that
-   holds the balance, and note its URL and shape.
+   holds the balance, and note its URL and the key names that identify the object holding
+   it; those become a keys capture.
 
 2. **Write `manifest.json` and `extract.js`**, then capture with your provider, which
    waits until your function reads a balance:
@@ -137,7 +157,8 @@ works too), then quit the app, since two copies shouldn't use the same logins at
        npm run fixture -- captures/my-provider-<time>.json path/to/my-provider balance
 
    This writes `fixtures/balance.json` with only the responses your captures match, cut
-   down to the fields your function reads. It replaces emails, UUIDs, long tokens and IDs
+   down to the fields your function reads (for a keys capture, just the object it found,
+   with its keys). It replaces emails, UUIDs, long tokens and IDs
    in URLs, and fills in `expect` from what your function returns now. **Numbers are kept as
    captured.** Change balances and usage to made-up values, update `expect` to match, and
    read the whole file before committing it.

@@ -1,15 +1,12 @@
-// The billing page renders the prepaid credits on the server, inlined as Next.js flight
-// rows (recorded at the page's URL as an array of rows); one row is
-// { ok, value: { amount, currency, balance.credits: { amount_minor, exponent },
-// tranches[], promo_tranches[] } }. Older consoles fetched the same object from
-// /prepaid/credits, so a plain object is read too.
+// The credits object: { currency, balance.credits: { amount_minor, exponent }, tranches[],
+// promo_tranches[] }. The manifest finds it by its keys wherever the billing page puts it:
+// today in the Next.js flight rows the page renders on the server, earlier in a fetch of
+// /prepaid/credits.
 /** @param {Captures} captures @param {Helpers} helpers @returns {MetricResult | null} */
-function balance({ credits }, { money }) {
-  const c = Array.isArray(credits) ? creditsRow(credits) : credits;
-  if (!c) return null;
-  const minor = c.balance?.credits?.amount_minor ?? c.amount;
-  const exp = c.balance?.credits?.exponent ?? 2;
-  if (minor == null) return null;
+function balance({ credits: c }, { money }) {
+  const minor = c.balance?.credits?.amount_minor;
+  if (typeof minor !== "number") return null;
+  const exp = c.balance.credits.exponent ?? 2;
   const currency = c.currency || "USD";
   const value = money(minor / 10 ** exp, currency);
   // Purchased credit ("Credit balance" on the page) and promotional credit, in responses
@@ -20,15 +17,6 @@ function balance({ credits }, { money }) {
   const promo = sum(c.promo_tranches);
   if (promo) detail.push(`Promotional: ${money(promo, currency)}`);
   return { value, detail: detail.join("\n") };
-}
-
-/** The row whose value looks like the credits object. Row ids change per build. */
-function creditsRow(/** @type {any[]} */ rows) {
-  for (const row of rows) {
-    const v = row && row.value;
-    if (v && typeof v === "object" && v.balance && "tranches" in v) return v;
-  }
-  return null;
 }
 
 /** A tranche's remaining amount, in major units. */

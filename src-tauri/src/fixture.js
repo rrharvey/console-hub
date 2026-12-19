@@ -59,16 +59,18 @@
   }
 
   // responses: [{ name, url, body }]. Returns { responses: [{ url, body }], redacted, errors }.
-  // A redacted URL must still match its capture's pattern, or the fixture would test
-  // nothing; those are reported for the author to fix by hand.
+  // A redacted URL must still match its capture's URL pattern, if it has one, or the
+  // fixture would test nothing; those are reported for the author to fix by hand.
   function redact(metricJson, responsesJson) {
     const metric = JSON.parse(metricJson);
     const count = { n: 0 };
     const errors = [];
     const responses = JSON.parse(responsesJson).map((r) => {
       const url = redactUrl(r.url, count);
-      if (!new RegExp(metric.captures[r.name]).test(url)) {
-        errors.push(`${url} no longer matches capture "${r.name}" (${metric.captures[r.name]})`);
+      const capture = metric.captures[r.name];
+      const pattern = typeof capture === "string" ? capture : capture.url;
+      if (pattern != null && !new RegExp(pattern).test(url)) {
+        errors.push(`${url} no longer matches capture "${r.name}" (${pattern})`);
       }
       return { url, body: redactValue(r.body, null, count) };
     });

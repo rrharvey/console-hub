@@ -50,12 +50,38 @@
 
   const helpers = Object.freeze({ money, number });
 
-  // Name each capture by the latest response whose URL matches its pattern.
+  // A capture is a URL pattern, or { keys, url? } to find data by shape (providers.rs
+  // `Capture`). Return the URL pattern, or null for any URL.
+  const urlPattern = (capture) => {
+    const source = typeof capture === "string" ? capture : capture.url;
+    return source == null ? null : new RegExp(source);
+  };
+
+  // The first object (depth first, in document order) that has every key as its own
+  // property. Arrays are searched but never returned.
+  const MAX_DEPTH = 64;
+  function find(value, keys, depth = 0) {
+    if (value === null || typeof value !== "object" || depth > MAX_DEPTH) return undefined;
+    if (!Array.isArray(value) && keys.every((k) => Object.prototype.hasOwnProperty.call(value, k))) return value;
+    for (const v of Array.isArray(value) ? value : Object.values(value)) {
+      const found = find(v, keys, depth + 1);
+      if (found !== undefined) return found;
+    }
+    return undefined;
+  }
+
+  // Name each capture by the latest response that matches it. A URL capture gets the
+  // whole body; a keys capture gets the object it found.
   function pick(metric, responses) {
     const picked = {};
-    for (const [name, pattern] of Object.entries(metric.captures)) {
-      const re = new RegExp(pattern);
-      for (const r of responses) if (re.test(r.url)) picked[name] = r;
+    for (const [name, capture] of Object.entries(metric.captures)) {
+      const re = urlPattern(capture);
+      for (const r of responses) {
+        if (re && !re.test(r.url)) continue;
+        if (typeof capture === "string") { picked[name] = r; continue; }
+        const found = find(r.body, capture.keys);
+        if (found !== undefined) picked[name] = { url: r.url, body: found };
+      }
     }
     return picked;
   }
@@ -110,7 +136,10 @@
     };
     const proxied = {};
     for (const [name, r] of Object.entries(picked)) {
-      reads[name] = [[]];
+      // A keys capture's keys stay even if the function doesn't read them, so the cut-down
+      // object is still found when the fixture runs.
+      const capture = metric.captures[name];
+      reads[name] = [[]].concat(typeof capture === "string" ? [] : capture.keys.map((k) => [k]));
       proxied[name] = wrap(r.body, name, []);
     }
     const traced = JSON.stringify(call(metric, proxied));
@@ -146,8 +175,8 @@
   // Load-time checks that need the JS engine: patterns compile, the function exists.
   function check(metricJson) {
     const metric = JSON.parse(metricJson);
-    for (const [name, pattern] of Object.entries(metric.captures)) {
-      try { new RegExp(pattern); } catch (e) { throw new Error(`capture "${name}": ${e.message}`); }
+    for (const [name, capture] of Object.entries(metric.captures)) {
+      try { urlPattern(capture); } catch (e) { throw new Error(`capture "${name}": ${e.message}`); }
     }
     if (typeof globalThis[metric.key] !== "function") {
       throw new Error(`extract.js must define function ${metric.key}(captures, helpers)`);

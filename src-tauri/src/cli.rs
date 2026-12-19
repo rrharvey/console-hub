@@ -104,7 +104,7 @@ fn make_fixture(capture: &Path, folder: &Path, name: &str) -> Result<Vec<String>
     let traced = providers::trace(&p, metric, &responses)?;
     if let Extracted::Missing(names) = &traced.result {
         let wanted: Vec<String> = names.iter().map(|n| format!("{n}: {}", metric.captures[n])).collect();
-        return Err(format!("the capture has no response for {}. Check the patterns against the URLs in the capture.", wanted.join(", ")));
+        return Err(format!("the capture has no response for {}. Check the captures against the responses in the capture file.", wanted.join(", ")));
     }
     let redacted = providers::redact(metric, &traced.responses)?;
     if !redacted.errors.is_empty() {
@@ -261,6 +261,38 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
+    /// A keys capture's fixture holds just the found object, cut down, and keeps every key
+    /// it's found by, even one the function doesn't read (here `tranches`, with no promo
+    /// credit listed), so the fixture still finds it.
+    #[test]
+    fn fixture_from_keys_capture_keeps_the_keys() {
+        let dir = temp_dir("keys");
+        let provider = copy_sample("anthropic", &dir);
+        let credits = serde_json::json!({
+            "currency": "USD", "balance": { "credits": { "amount_minor": 4200, "exponent": 2 } },
+            "tranches": [{ "program_id": "secret-program", "remaining": { "credits": { "amount_minor": 4200 } } }],
+            "organization_uuid": "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d"
+        });
+        let capture = serde_json::json!({
+            "page": "https://platform.claude.com/spending/billing",
+            "responses": [{
+                "url": "https://platform.claude.com/spending/billing",
+                "body": [["$", "$L1", null, {}], { "ok": true, "value": { "email": "someone@example.org" } }, { "ok": true, "value": credits }]
+            }]
+        });
+        let cap_file = dir.join("capture.json");
+        std::fs::write(&cap_file, capture.to_string()).unwrap();
+        make_fixture(&cap_file, &provider, "keys").unwrap();
+        let written = std::fs::read_to_string(provider.join("fixtures/keys.json")).unwrap();
+        for leak in ["someone@", "secret-program", "0a1b2c3d", "$L1"] {
+            assert!(!written.contains(leak), "{leak} leaked into:\n{written}");
+        }
+        let fx: Fixture = serde_json::from_str(&written).unwrap();
+        assert_eq!(fx.responses[0].body["tranches"], serde_json::json!([]), "{written}");
+        assert_eq!(fx.expect.unwrap().value, "$42.00");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
     /// When tracing changes the result, the fixture keeps whole responses and says so,
     /// rather than writing a wrong expect. Here: each read through a proxy returns a new
     /// proxy, so an object isn't identical to itself.
@@ -296,7 +328,7 @@ mod tests {
         let capture = serde_json::json!({ "page": "https://platform.openai.com/", "responses": [] });
         std::fs::write(&cap_file, capture.to_string()).unwrap();
         let err = make_fixture(&cap_file, &provider, "x").unwrap_err();
-        assert!(err.contains("grants: /dashboard/billing/credit_grants"), "{err}");
+        assert!(err.contains("grants: a URL matching /dashboard/billing/credit_grants"), "{err}");
         let _ = std::fs::remove_dir_all(&dir);
     }
 
