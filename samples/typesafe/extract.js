@@ -1,6 +1,7 @@
-// The console sidebar shows the balance: the /keys page calls GET /api/billing/balance,
-// which returns { balanceCents }. The manifest finds that object by its key, so the
-// provider keeps working if the console serves it from another URL or inlines it.
+// GET /api/billing/balance returns { balanceCents }. The manifest loads it as the page
+// itself: the console's /keys page shows the balance from a cache when it has one and
+// then never fetches it, so a provider waiting for that fetch sees nothing. The keys
+// capture still finds the object if the console serves it elsewhere.
 /** @param {Captures} captures @param {Helpers} helpers @returns {MetricResult | null} */
 function balance({ balance }, { money }) {
   const cents = balance.balanceCents;

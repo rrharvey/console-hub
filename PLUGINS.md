@@ -97,9 +97,11 @@ latest matching response's whole body. Use it when the response has no distincti
 of its own (a bare array, say).
 
 Responses are parsed as JSON. Next.js server responses (`text/x-component`) arrive as an
-array of their rows (see `samples/typesafe`). A `page` that is itself JSON is recorded
-too, which helps with consoles that render their data on the server: a SvelteKit page's
-data is at `<page>/__data.json` (see `samples/brave`). A Next.js page that inlines its
+array of their rows. A `page` that is itself JSON is recorded too. That helps with
+consoles that render their data on the server (a SvelteKit page's data is at
+`<page>/__data.json`, see `samples/brave`), and with consoles that show a cached balance
+without fetching it again: point `page` at the endpoint that returns the balance, if it
+works with just the login cookies (see `samples/typesafe`). A Next.js page that inlines its
 server-rendered data (`self.__next_f.push(...)` scripts) is recorded at its own URL as an
 array of those rows, like a `text/x-component` response; rows over 50,000 characters are
 left out (see `samples/anthropic`).
