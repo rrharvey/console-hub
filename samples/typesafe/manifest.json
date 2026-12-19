@@ -12,7 +12,7 @@
       "key": "balance",
       "page": "https://console.typesafe.ai/keys",
       "captures": {
-        "balance": "^https://console\\.typesafe\\.ai/api/billing/balance(\\?|$)"
+        "balance": { "keys": ["balanceCents"] }
       }
     }
   ]

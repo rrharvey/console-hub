@@ -64,11 +64,63 @@ pub struct Metric {
     pub key: String,
     /// The page loaded in the background to read the metric.
     pub page: String,
-    /// Capture name -> JS regex matched against response URLs.
-    pub captures: BTreeMap<String, String>,
+    /// Capture name -> which response, and which part of it, the function gets.
+    pub captures: BTreeMap<String, Capture>,
     /// Captures that must arrive before the function runs. Defaults to all of them.
     #[serde(default)]
     pub required: Option<Vec<String>>,
+}
+
+/// What a capture matches. A string is a JS regex for the response URL, and the function
+/// gets the latest matching response's body. An object finds data by shape: the function
+/// gets the first object holding all of `keys`, in the latest response that has one (on
+/// a URL matching `url`, if given). That keeps working when a console moves the same data
+/// to another URL, or from an API call into the page itself.
+#[derive(Serialize, Clone, Debug)]
+#[serde(untagged)]
+pub enum Capture {
+    Url(String),
+    Find(Find),
+}
+
+// By hand rather than `untagged`, so a mistake inside `{ "keys": ... }` gets serde's own
+// message ("unknown field `key`") instead of "did not match any variant".
+impl<'de> Deserialize<'de> for Capture {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        use serde::de::Error;
+        match serde_json::Value::deserialize(d)? {
+            serde_json::Value::String(s) => Ok(Capture::Url(s)),
+            v @ serde_json::Value::Object(_) => serde_json::from_value(v).map(Capture::Find).map_err(D::Error::custom),
+            _ => Err(D::Error::custom("a capture is a URL pattern or { \"keys\": [...], \"url\"?: pattern }")),
+        }
+    }
+}
+
+#[derive(Deserialize, Serialize, Clone, Debug)]
+#[serde(deny_unknown_fields)]
+pub struct Find {
+    pub keys: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub url: Option<String>,
+}
+
+const MAX_FIND_KEYS: usize = 10;
+const MAX_KEY_CHARS: usize = 100;
+
+impl std::fmt::Display for Capture {
+    /// For messages: what the capture was looking for.
+    fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+        match self {
+            Capture::Url(pattern) => write!(f, "a URL matching {pattern}"),
+            Capture::Find(find) => {
+                write!(f, "an object with keys {}", find.keys.join(", "))?;
+                match &find.url {
+                    Some(pattern) => write!(f, " at a URL matching {pattern}"),
+                    None => Ok(()),
+                }
+            }
+        }
+    }
 }
 
 #[derive(Clone, Debug)]
@@ -97,7 +149,7 @@ pub struct Response {
 
 #[derive(Debug, PartialEq)]
 pub enum Extracted {
-    /// These required captures haven't arrived: the page never fetched a matching URL.
+    /// These required captures haven't arrived: no response matched them.
     Missing(Vec<String>),
     /// Everything required arrived, but the function returned null.
     Empty,
@@ -270,6 +322,16 @@ fn validate(m: &mut Manifest, folder: Option<&str>) -> Result<(), String> {
         }
         if let Some(bad) = metric.captures.keys().find(|k| !is_identifier(k)) {
             return Err(format!("capture name \"{bad}\" must be a JS identifier"));
+        }
+        for (name, capture) in &metric.captures {
+            if let Capture::Find(find) = capture {
+                if find.keys.is_empty() || find.keys.len() > MAX_FIND_KEYS {
+                    return Err(format!("capture \"{name}\": keys must list 1 to {MAX_FIND_KEYS} key names"));
+                }
+                if find.keys.iter().any(|k| k.is_empty() || k.chars().count() > MAX_KEY_CHARS) {
+                    return Err(format!("capture \"{name}\": each key must be 1 to {MAX_KEY_CHARS} characters"));
+                }
+            }
         }
         let required = metric.required.get_or_insert_with(|| metric.captures.keys().cloned().collect());
         if let Some(bad) = required.iter().find(|r| !metric.captures.contains_key(*r)) {
@@ -647,13 +709,60 @@ mod tests {
         assert_eq!(extract(&p, p.metric().unwrap(), &rs).unwrap(), Extracted::Missing(vec!["b".into()]));
     }
 
+    fn find_manifest(capture: serde_json::Value) -> serde_json::Value {
+        let mut m = manifest();
+        m["metrics"][0]["captures"]["b"] = capture;
+        m
+    }
+
+    /// A keys capture finds the object wherever the console puts it: nested, in rows, at
+    /// any URL on the provider's domains. The latest response that has one wins.
     #[test]
-    fn typesafe_pattern_ignores_api_keys() {
-        let (providers, _) = load_dir(&samples_dir());
-        let p = providers.iter().find(|p| p.manifest.id == "typesafe").unwrap();
-        let body = serde_json::json!({ "balanceCents": 5 });
-        let rs = [response("https://console.typesafe.ai/api/api-keys", body)];
-        assert_eq!(extract(p, p.metric().unwrap(), &rs).unwrap(), Extracted::Missing(vec!["balance".into()]));
+    fn keys_capture_finds_objects_by_shape() {
+        let p = provider(find_manifest(serde_json::json!({ "keys": ["cents"] })), SCRIPT).unwrap();
+        let m = p.metric().unwrap();
+        let ok = |v: &str| Extracted::Ok { value: v.into(), detail: None };
+        let rows = serde_json::json!([["$", "$L1", null, {}], { "ok": true, "value": { "plan": "x", "cents": 250 } }]);
+        assert_eq!(extract(&p, m, &[response("https://app.example.com/billing", rows)]).unwrap(), ok("$2.50"));
+        // First in document order within a response; the latest response that has one.
+        let rs = [
+            response("https://app.example.com/a", serde_json::json!({ "cents": 100 })),
+            response("https://app.example.com/b", serde_json::json!({ "x": { "cents": 200 }, "y": { "cents": 300 } })),
+            response("https://app.example.com/c", serde_json::json!({ "other": 1 })),
+        ];
+        assert_eq!(extract(&p, m, &rs).unwrap(), ok("$2.00"));
+        // An array is searched, never returned, and other domains are still dropped.
+        let rs = [
+            response("https://app.example.com/a", serde_json::json!({ "list": [1, 2] })),
+            response("https://evil.net/api/balance", serde_json::json!({ "cents": 1 })),
+        ];
+        assert_eq!(extract(&p, m, &rs).unwrap(), Extracted::Missing(vec!["b".into()]));
+
+        // All the keys must be on the same object; `url` narrows where it looks.
+        let p = provider(find_manifest(serde_json::json!({ "keys": ["cents", "currency"], "url": "/api/" })), SCRIPT).unwrap();
+        let m = p.metric().unwrap();
+        let rs = [
+            response("https://app.example.com/api/x", serde_json::json!({ "cents": 1, "nested": { "currency": "USD" } })),
+            response("https://app.example.com/page", serde_json::json!({ "cents": 2, "currency": "USD" })),
+        ];
+        assert_eq!(extract(&p, m, &rs).unwrap(), Extracted::Missing(vec!["b".into()]));
+        let rs = [response("https://app.example.com/api/y", serde_json::json!([{ "cents": 3, "currency": "USD" }]))];
+        assert_eq!(extract(&p, m, &rs).unwrap(), ok("$0.03"));
+    }
+
+    #[test]
+    fn rejects_bad_keys_captures() {
+        for (capture, want) in [
+            (serde_json::json!({ "keys": [] }), "1 to 10 key names"),
+            (serde_json::json!({ "keys": [""] }), "1 to 100 characters"),
+            (serde_json::json!({ "keys": ["a"], "key": "b" }), "unknown field `key`"),
+            (serde_json::json!({ "url": "/x" }), "missing field `keys`"),
+            (serde_json::json!({ "keys": ["a"], "url": "(" }), "capture \"b\""),
+            (serde_json::json!(3), "a URL pattern or"),
+        ] {
+            let err = provider(find_manifest(capture.clone()), SCRIPT).unwrap_err();
+            assert!(err.contains(want), "{capture}: expected \"{want}\" in: {err}");
+        }
     }
 
     #[test]

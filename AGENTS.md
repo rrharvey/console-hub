@@ -12,7 +12,7 @@ workflow, the commands and the reasons behind its rules.
 | Task | Skill |
 |---|---|
 | Install, build, run or troubleshoot the app on any OS; help a teammate set up | `.agent/skills/setup/SKILL.md` |
-| Add, fix or review a provider (a console's `manifest.json` + `extract.js`) | `.agent/skills/write-provider/SKILL.md` |
+| Add, repair or review a provider (a console's `manifest.json` + `extract.js`), e.g. a balance that stopped updating | `.agent/skills/write-provider/SKILL.md` |
 | Version bump, installers, release workflow, local builds | `.agent/skills/release/SKILL.md` |
 
 ## Map

@@ -619,7 +619,7 @@ fn scrape_one(app: AppHandle, webview: Webview, provider: Provider) {
                 last.status = "notfound".into();
                 let wanted: Vec<String> = names.iter().map(|n| format!("{n}: {}", metric.captures[n])).collect();
                 last.detail = Some(format!(
-                    "The page never fetched the response this provider reads ({}). The console's API may have moved; the provider's manifest.json needs updating.",
+                    "No response on the page held what this provider reads ({}). The console may have moved or renamed it; the provider's manifest.json needs updating.",
                     wanted.join(", ")
                 ));
             }

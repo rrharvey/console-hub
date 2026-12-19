@@ -1,0 +1,22 @@
+{
+  "note": "The credits object served from a different endpoint, wrapped in another object: found by its keys, wherever it is.",
+  "responses": [
+    {
+      "url": "https://platform.claude.com/api/v2/organizations/00000000-0000-4000-8000-000000000000/billing/summary",
+      "body": {
+        "data": {
+          "credits": {
+            "currency": "USD",
+            "balance": { "credits": { "amount_minor": 3100, "exponent": 2 } },
+            "tranches": [{ "remaining": { "credits": { "amount_minor": 3100, "exponent": 2 } } }],
+            "promo_tranches": []
+          }
+        }
+      }
+    }
+  ],
+  "expect": {
+    "value": "$31.00",
+    "detail": "Purchased: $31.00"
+  }
+}

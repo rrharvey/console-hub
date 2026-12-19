@@ -1,0 +1,15 @@
+{
+  "note": "The same { balanceCents } inlined in the page's server-rendered rows instead of fetched from /api/billing/balance: found by its key, wherever it is.",
+  "responses": [
+    {
+      "url": "https://console.typesafe.ai/keys",
+      "body": [
+        ["$", "$L1", null, {}],
+        { "ok": true, "value": { "plan": "starter", "balanceCents": 990 } }
+      ]
+    }
+  ],
+  "expect": {
+    "value": "$9.90"
+  }
+}

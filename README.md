@@ -101,9 +101,9 @@ balance.
   (`src-tauri/src/providers.rs`): no network, no DOM, no app commands, 500 ms and 32 MB.
 - "sign in" means the page redirected to a login. Open that console and log in again; its
   balance is read again once the console loads a page that isn't a sign-in page.
-- "not found" means no balance came out, and the tooltip says why: the page never fetched
-  a response matching `captures` (the console's API moved: fix `manifest.json`), or it did
-  but `extract.js` found no balance in it (the response changed: fix `extract.js`), or
+- "not found" means no balance came out, and the tooltip says why: no response on the page
+  matched `captures` (the console moved or renamed its data: fix `manifest.json`), or one
+  did but `extract.js` found no balance in it (the response changed: fix `extract.js`), or
   `extract.js` threw. Find the new endpoint or shape with the dump below.
 - A provider that breaks keeps showing its last balance, dimmed, with when it was read.
 

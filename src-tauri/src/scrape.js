@@ -1,16 +1,22 @@
 // Injected at document start into the hidden background "scraper" webviews only
 // (never into the consoles you browse). It runs inside the provider's page, so it sees
 // the same logged-in session. No provider code runs here: this records the JSON
-// responses the page itself fetches whose URLs match the provider manifest's capture
-// patterns, and Rust polls `window.__ch.result()` and hands them to the provider's
+// responses the page itself fetches (or inlines) that match the provider manifest's
+// captures, and Rust polls `window.__ch.result()` and hands them to the provider's
 // extract.js in the QuickJS sandbox (providers.rs).
 //
-// `window.__chConfig` is set by Rust: { captures: [regex source], domains: [host], debug,
-// capture }. `capture` (capture.rs) also keeps every JSON response whole, on any host.
+// `window.__chConfig` is set by Rust: { captures, domains: [host], debug, capture }. Each
+// capture is a URL regex source or { keys: [name], url?: source } (providers.rs `Capture`).
+// `capture` (capture.rs) also keeps every JSON response whole, on any host.
 (() => {
   if (window.__ch) return;
   const config = window.__chConfig;
-  const patterns = config.captures.map((p) => new RegExp(p));
+  // A keys capture is only a cheap text check here: the response must contain each key
+  // as a JSON string. The sandbox does the real search once the body is parsed.
+  const specs = config.captures.map((c) =>
+    typeof c === "string"
+      ? { url: new RegExp(c), keys: [] }
+      : { url: c.url == null ? null : new RegExp(c.url), keys: c.keys.map((k) => JSON.stringify(k)) });
   const ch = (window.__ch = { responses: [], debug: [], all: [], errors: [] });
   const noteError = (msg) => { if (ch.errors.length < 20) ch.errors.push(String(msg).slice(0, 300)); };
   window.addEventListener("error", (e) => noteError(e.message || e));
@@ -22,7 +28,11 @@
     const host = new URL(url).hostname;
     return config.domains.some((d) => host === d || host.endsWith("." + d));
   };
-  const wanted = (url) => allowed(url) && patterns.some((re) => re.test(url));
+  const urlMatches = (spec, url) => !spec.url || spec.url.test(url);
+  // Worth reading the body of: a capture could match it.
+  const mayWant = (url) => allowed(url) && specs.some((spec) => urlMatches(spec, url));
+  const wanted = (url, text) =>
+    allowed(url) && specs.some((spec) => urlMatches(spec, url) && spec.keys.every((k) => text.includes(k)));
 
   // With CONSOLEHUB_DUMP_DIR set, also keep every other JSON-ish response for the dump,
   // so a provider author can find the endpoint that carries the balance.
@@ -34,7 +44,8 @@
   function keep(rawUrl, text, contentType = "") {
     const url = absolute(rawUrl);
     if (!url || !text || text.length > MAX_TEXT) return;
-    const want = wanted(url);
+    let want = false;
+    try { want = wanted(url, text); } catch {}
     if (CAPTURE) {
       try {
         const body = contentType.includes("x-component") ? parseRsc(text) : JSON.parse(text);
@@ -77,7 +88,7 @@
       try {
         const ct = res.headers.get("content-type") || "";
         const json = ct.includes("json") || ct.includes("x-component");
-        if ((json && (DEBUG || CAPTURE || wanted(absolute(res.url)))) || (DEBUG && !SKIP_TYPES.test(ct))) {
+        if ((json && (DEBUG || CAPTURE || mayWant(absolute(res.url)))) || (DEBUG && !SKIP_TYPES.test(ct))) {
           res.clone().text().then((t) => keep(res.url, t, ct), () => {});
         }
       } catch {}
@@ -114,7 +125,7 @@
   const PUSH = /^\s*\(?self\.__next_f\b[^.]*\.push\(([\s\S]*)\)\s*;?\s*$/;
   const MAX_FLIGHT_ROW = CAPTURE ? MAX_TEXT : 50000;
   function keepFlight() {
-    if (!(CAPTURE || DEBUG || wanted(location.href))) return;
+    if (!(CAPTURE || DEBUG || mayWant(location.href))) return;
     let text = "";
     for (const s of document.scripts) {
       const m = !s.src && PUSH.exec(s.textContent);
